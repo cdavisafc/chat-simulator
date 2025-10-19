@@ -39,6 +39,7 @@ class ChatAgentWithUserSimulationWorkflow:
     async def run(self, input: str, seed_messages: list | None = None) -> str:
         # initialize state for user commands
         self._pending_commands = []
+        self._user_responding = True
 
         # initialize conversation history, optionally seeding with summary/context
         input_list = []
@@ -66,7 +67,7 @@ class ChatAgentWithUserSimulationWorkflow:
                 elif cmd == "PAUSE":
                     # brief pause to simulate pausing workflow progress
                     print(f"Simulating user stepping away from the computer")
-                    await workflow.sleep(5)
+                    self._user_responding = False
                 
             # consult the LLM
             result = await workflow.execute_activity(
@@ -87,16 +88,29 @@ class ChatAgentWithUserSimulationWorkflow:
             print(f"Assistant: {result.output_text}")
 
             # simulate the user's response by asking the LLM to generate a response
-            result = await workflow.execute_activity(
-                openai_responses.create,
-                openai_responses.OpenAIResponsesRequest(
-                    model="gpt-4o-mini",
-                    instructions=tool_helpers.SIMULATE_USER_SYSTEM_INSTRUCTIONS,
-                    input=input_list,
-                    tools=[],
-                ),
-                start_to_close_timeout=timedelta(seconds=30),
-            )
+            # if the user is idle, sieze the moment of inactivity to summarize the conversation and continue-as-new
+            try:
+                await workflow.wait_condition(lambda: self._user_responding,
+                                    timeout=timedelta(seconds=60))
+                if self._user_responding:
+                    result = await workflow.execute_activity(
+                        openai_responses.create,
+                        openai_responses.OpenAIResponsesRequest(
+                            model="gpt-4o-mini",
+                            instructions=tool_helpers.SIMULATE_USER_SYSTEM_INSTRUCTIONS,
+                            input=input_list,
+                            tools=[],
+                        ),
+                        start_to_close_timeout=timedelta(seconds=30),
+                    )
+            except Exception:
+                # sieze the moment of inactivity to summarize the conversation and continue-as-new
+                seed = await self._summarize_to_seed(input_list)
+                print("Continuing as new with conversation summary...")
+                # Start a new run specifying the registered workflow class and args list
+                self._user_responding = True
+                await workflow.continue_as_new(workflow=ChatAgentWithUserSimulationWorkflow, args=[input, seed])
+                
 
             # Record the user's response
             input_list.append({"type": "message", 
