@@ -15,12 +15,28 @@ with workflow.unsafe.imports_passed_through():
 class ChatAgentWithUserSimulationWorkflow:
     @workflow.run
     async def run(self, input: str) -> str:
+        # initialize state for user commands
+        self._pending_commands = []
 
         input_list = [{"type": "message", "role": "user", "content": input}]
 
         while True:
 
             print(80 * "=")
+            
+            # Process any pending user commands
+            while getattr(self, "_pending_commands", []):
+                cmd = self._pending_commands.pop(0).upper()
+                if cmd == "STOP":
+                    return "Stopped by user"
+                elif cmd == "SUMMARIZE":
+                    # simple summary of conversation length
+                    num_messages = len([m for m in input_list if m["type"] == "message"])
+                    print(f"Summary: {num_messages} messages exchanged so far.")
+                elif cmd == "PAUSE":
+                    # brief pause to simulate pausing workflow progress
+                    print(f"Simulating user stepping away from the computer")
+                    await workflow.sleep(90)
                 
             # consult the LLM
             result = await workflow.execute_activity(
@@ -66,6 +82,13 @@ class ChatAgentWithUserSimulationWorkflow:
                 return result.output_text.split("STOP:")[1]
                 
         return result
+
+    @workflow.signal
+    def user_command(self, command: str) -> None:
+        # enqueue user command for handling within the run loop
+        if not hasattr(self, "_pending_commands"):
+            self._pending_commands = []
+        self._pending_commands.append(command)
 
     async def _handle_function_call(self, item, result, input_list):
         # serialize the LLM output - the decision the LLM made to call a tool
