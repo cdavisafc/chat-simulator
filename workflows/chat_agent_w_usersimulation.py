@@ -13,12 +13,40 @@ with workflow.unsafe.imports_passed_through():
 
 @workflow.defn
 class ChatAgentWithUserSimulationWorkflow:
+    async def _summarize_to_seed(self, input_list: list) -> list:
+        summarize_result = await workflow.execute_activity(
+            openai_responses.create,
+            openai_responses.OpenAIResponsesRequest(
+                model="gpt-4o-mini",
+                instructions=(
+                    "You are summarizing a multi-turn chat between a user and an assistant. "
+                    "Write a concise, factual summary (5-8 bullet points) capturing goals, key facts, decisions, "
+                    "open questions, and next steps. Avoid fluff."
+                ),
+                input=input_list,
+                tools=[],
+            ),
+            start_to_close_timeout=timedelta(seconds=30),
+        )
+        summary_text = summarize_result.output_text
+        return [{
+            "type": "message",
+            "role": "system",
+            "content": f"Conversation summary (memory):\n{summary_text}",
+        }]
+
     @workflow.run
-    async def run(self, input: str) -> str:
+    async def run(self, input: str, seed_messages: list | None = None) -> str:
         # initialize state for user commands
         self._pending_commands = []
 
-        input_list = [{"type": "message", "role": "user", "content": input}]
+        # initialize conversation history, optionally seeding with summary/context
+        input_list = []
+        if seed_messages:
+            # copy to avoid mutating passed-in list
+            input_list.extend(seed_messages)
+        else:
+            input_list.append({"type": "message", "role": "user", "content": input})
 
         while True:
 
@@ -30,13 +58,15 @@ class ChatAgentWithUserSimulationWorkflow:
                 if cmd == "STOP":
                     return "Stopped by user"
                 elif cmd == "SUMMARIZE":
-                    # simple summary of conversation length
-                    num_messages = len([m for m in input_list if m["type"] == "message"])
-                    print(f"Summary: {num_messages} messages exchanged so far.")
+                    # Summarize the conversation and continue-as-new with that summary as seed
+                    seed = await self._summarize_to_seed(input_list)
+                    print("Continuing as new with conversation summary...")
+                    # Start a new run specifying the registered workflow class and args list
+                    await workflow.continue_as_new(workflow=ChatAgentWithUserSimulationWorkflow, args=[input, seed])
                 elif cmd == "PAUSE":
                     # brief pause to simulate pausing workflow progress
                     print(f"Simulating user stepping away from the computer")
-                    await workflow.sleep(90)
+                    await workflow.sleep(5)
                 
             # consult the LLM
             result = await workflow.execute_activity(
