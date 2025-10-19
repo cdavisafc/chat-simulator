@@ -1,14 +1,13 @@
-# A very, very non-deterministic agent
+# Chat simulator
 
-That Temporal cannot be used for AI agents because workflows need to deterministic is a MYTH!!!
+This application simulates a chat dialog for a simple AI chat application. It uses and LLM 
+for the assistant, of course, but it also uses an LLM to simulate a user. (Turns out this
+latter part is pretty tricky as the models are optimized to assist, not be assisted. Honestly, 
+it's kinda fun to watch.)
 
-While parts of Temporal applications do need to be deterministic (i.e. the fact that we will loop until
-the LLM decided it has reached its goal), Temporal applications absolutely can have non-deterministic parts (i.e. an LLM and a tool that generates random numbers).
-
-The fact that some parts need to be deterministic is what allows Temporal to pick up exactly where it left off
-after a failure. That is goodness.
-
-In short, it's absolutely not hard to build AI agents with Temporal - and as a bonus, they are durable!
+We use this to demonstrate various Temporal primitives that are very useful in agentic contexts.
+- Continue as new for some context engineering
+- Durable timers to allow us to choose the right moment to do the context engineering
 
 # Running the app
 
