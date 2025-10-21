@@ -20,6 +20,7 @@ class ChatAgentWithUserSimulationWorkflow:
                 model="gpt-4o-mini",
                 instructions=(
                     "You are summarizing a multi-turn chat between a user and an assistant. "
+                    "The summary should contain ONLY information that is in the conversation history."
                     "Write a concise, factual summary (5-8 bullet points) capturing goals, key facts, decisions, "
                     "open questions, and next steps. Avoid fluff."
                 ),
@@ -61,7 +62,7 @@ class ChatAgentWithUserSimulationWorkflow:
                 elif cmd == "SUMMARIZE":
                     # Summarize the conversation and continue-as-new with that summary as seed
                     seed = await self._summarize_to_seed(input_list)
-                    print("Continuing as new with conversation summary...")
+                    print(f"Continuing as new with conversation summary: {seed[0]['content']}")
                     # Start a new run specifying the registered workflow class and args list
                     await workflow.continue_as_new(workflow=ChatAgentWithUserSimulationWorkflow, args=[input, seed])
                 elif cmd == "PAUSE":
@@ -106,7 +107,7 @@ class ChatAgentWithUserSimulationWorkflow:
             except Exception:
                 # sieze the moment of inactivity to summarize the conversation and continue-as-new
                 seed = await self._summarize_to_seed(input_list)
-                print("Continuing as new with conversation summary...")
+                print(f"Continuing as new with conversation summary: {seed[0]['content']}")
                 # Start a new run specifying the registered workflow class and args list
                 self._user_responding = True
                 await workflow.continue_as_new(workflow=ChatAgentWithUserSimulationWorkflow, args=[input, seed])
