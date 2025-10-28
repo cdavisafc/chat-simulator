@@ -42,8 +42,12 @@ async def main():
             print("Invalid command. Valid options: PAUSE, SUMMARIZE, STOP")
             continue
 
-        # Send the command via signal
-        await handle.signal(ChatAgentWithUserSimulationWorkflow.user_command, upper)
+        # Send the command via signal; if the workflow is not running then exit
+        try:
+            await handle.signal(ChatAgentWithUserSimulationWorkflow.user_command, upper)
+        except Exception as e:
+            print(f"Workflow not running; exiting. Details: {e}")
+            break
 
         if upper == "STOP":
             break

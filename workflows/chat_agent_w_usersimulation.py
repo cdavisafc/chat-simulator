@@ -50,6 +50,9 @@ class ChatAgentWithUserSimulationWorkflow:
         else:
             input_list.append({"type": "message", "role": "user", "content": input})
 
+        # put a limiter on the number of turns (yup, I accidentally let this run for a while)
+        turns_left = 30
+
         while True:
 
             print(80 * "=")
@@ -125,6 +128,12 @@ class ChatAgentWithUserSimulationWorkflow:
             # if the result is a stop, return the result
             if result.output_text.find("STOP:") != -1:
                 return result.output_text.split("STOP:")[1]
+
+            # decrement the turns left
+            turns_left -= 1
+            if turns_left <= 0:
+                print("Turn limit reached - stopping workflow")
+                return "Turn limit reached - stopping workflow"
                 
         return result
 
